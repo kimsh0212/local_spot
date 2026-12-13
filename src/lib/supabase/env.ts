@@ -1,6 +1,23 @@
 function required(name: string, value: string | undefined): string {
-  if (!value) throw new Error(`환경 변수 ${name} 가 설정되지 않았습니다. .env.example 을 참고하세요.`);
+  if (!value) throw new Error(missingEnvMessage(name, value));
   return value;
+}
+
+/**
+ * 배포 환경에서 원인을 바로 알 수 있도록, 값은 숨기고 '보이는 변수 이름'만 알려 준다.
+ * (브라우저에서는 process.env 를 나열할 수 없어 기본 문구만 나온다)
+ */
+function missingEnvMessage(name: string, value: string | undefined): string {
+  const keys = typeof process !== "undefined" && process.env ? Object.keys(process.env) : [];
+  const related = keys.filter((k) => /SUPABASE|KAKAO|SITE_URL|PREMIUM/i.test(k)).sort();
+  const lookalikes = keys.filter((k) => k !== name && k.trim().toUpperCase() === name);
+  const hints = [
+    value === "" ? `${name} 이(가) 있지만 값이 비어 있습니다` : null,
+    lookalikes.length ? `이름에 공백·대소문자 차이가 있는 변수: ${lookalikes.map((k) => JSON.stringify(k)).join(", ")}` : null,
+    process.env.VERCEL_ENV ? `Vercel 환경: ${process.env.VERCEL_ENV} (이 환경에 체크된 변수만 적용됩니다)` : null,
+    keys.length ? `빌드에서 보이는 관련 변수: ${related.join(", ") || "없음"}` : null,
+  ].filter(Boolean);
+  return `환경 변수 ${name} 가 설정되지 않았습니다. .env.example 을 참고하세요.${hints.length ? `\n  - ${hints.join("\n  - ")}` : ""}`;
 }
 
 // NEXT_PUBLIC_* 는 빌드 시 문자열로 치환되므로 process.env.X 형태로 직접 참조해야 한다.
